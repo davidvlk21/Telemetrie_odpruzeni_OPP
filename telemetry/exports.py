@@ -1,36 +1,44 @@
-from abc import ABC, abstractmethod
 import csv
-from dataclasses import asdict
 import json
-from pathlib import Path
-
-from .analysis import AnalysisReport
 
 
-class ReportExporter(ABC):
-    @abstractmethod
-    def export(self, report: AnalysisReport, directory: Path) -> None:
-        """Uloží výsledek do existující výstupní složky."""
+class ReportExporter:
+    def export(self, report, directory):
+        raise NotImplementedError("Potomek musí implementovat export")
 
 
 class JsonExporter(ReportExporter):
-    def export(self, report: AnalysisReport, directory: Path) -> None:
+    def export(self, report, directory):
         result = report.summary()
-        result["motor_changes"] = [asdict(change) for change in report.motor_changes]
-        (directory / "report.json").write_text(
-            json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-        )
+        changes = []
+        for change in report.motor_changes:
+            changes.append({
+                "time_ms": change.time_ms,
+                "previous": change.previous,
+                "target": change.target,
+            })
+        result["motor_changes"] = changes
+
+        with open(directory / "report.json", "w", encoding="utf-8") as file:
+            json.dump(result, file, indent=2, allow_nan=False)
+            file.write("\n")
 
 
 class CsvExporter(ReportExporter):
-    def export(self, report: AnalysisReport, directory: Path) -> None:
+    def export(self, report, directory):
         v, p, m = report.channels
-        with (directory / "samples.csv").open("w", encoding="utf-8", newline="") as file:
+        with open(directory / "samples.csv", "w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(["time_ms", "V_raw", "V_filtered", "P_raw", "P_filtered", "M"])
-            writer.writerows(zip(report.times_ms, v.raw, v.processed, p.raw, p.processed, m.raw))
+            for index in range(len(report.times_ms)):
+                writer.writerow([
+                    report.times_ms[index],
+                    v.raw[index], v.processed[index],
+                    p.raw[index], p.processed[index],
+                    m.raw[index],
+                ])
 
-        with (directory / "summary.csv").open("w", encoding="utf-8", newline="") as file:
+        with open(directory / "summary.csv", "w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(["channel", "min", "max", "mean"])
             for channel in report.channels:

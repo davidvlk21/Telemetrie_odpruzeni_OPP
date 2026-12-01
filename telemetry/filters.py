@@ -1,34 +1,25 @@
-from abc import ABC, abstractmethod
-from collections import deque
-from collections.abc import Sequence
+class DataFilter:
+    """Základní filtr vrací kopii původních hodnot."""
 
-
-class DataFilter(ABC):
-    @abstractmethod
-    def apply(self, values: Sequence[float]) -> list[float]:
-        """Vrátí časovou řadu se stejným počtem vzorků."""
-
-
-class PassThroughFilter(DataFilter):
-    def apply(self, values: Sequence[float]) -> list[float]:
+    def apply(self, values):
         return list(values)
 
 
+class PassThroughFilter(DataFilter):
+    pass
+
+
 class MovingAverageFilter(DataFilter):
-    def __init__(self, window: int):
+    def __init__(self, window):
         if window < 1:
             raise ValueError("Velikost okna musí být alespoň 1")
         self._window = window
 
-    def apply(self, values: Sequence[float]) -> list[float]:
+    def apply(self, values):
         result = []
-        recent: deque[float] = deque()
-        total = 0.0
-        for value in values:
-            recent.append(value)
-            total += value
-            if len(recent) > self._window:
-                total -= recent.popleft()
-            # Na začátku řady průměrujeme pouze dostupné vzorky.
-            result.append(total / len(recent))
+        for index in range(len(values)):
+            # Výřez seznamu obsahuje nejvýše posledních N vzorků.
+            start = max(0, index - self._window + 1)
+            window = values[start:index + 1]
+            result.append(sum(window) / len(window))
         return result

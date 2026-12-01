@@ -8,7 +8,7 @@ from telemetry.plots import save_plot
 from telemetry.sources import MockDataGenerator, NrfLogReader
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Analýza BLE telemetrie odpružení")
     source_args = parser.add_mutually_exclusive_group(required=True)
     source_args.add_argument("--input", type=Path, help="TXT export z nRF Connect")
@@ -20,16 +20,24 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        source = MockDataGenerator() if args.demo else NrfLogReader(args.input)
-        data_filter = MovingAverageFilter(args.window) if args.filter == "moving-average" else PassThroughFilter()
+        if args.demo:
+            source = MockDataGenerator()
+        else:
+            source = NrfLogReader(args.input)
+
+        if args.filter == "moving-average":
+            data_filter = MovingAverageFilter(args.window)
+        else:
+            data_filter = PassThroughFilter()
+
         report = SuspensionAnalyzer(data_filter).analyze(source.load())
         args.output.mkdir(parents=True, exist_ok=True)
-        exporters = {
-            "json": (JsonExporter(),),
-            "csv": (CsvExporter(),),
-            "both": (JsonExporter(), CsvExporter()),
-        }
-        for exporter in exporters[args.export]:
+        exporters = []
+        if args.export in ("json", "both"):
+            exporters.append(JsonExporter())
+        if args.export in ("csv", "both"):
+            exporters.append(CsvExporter())
+        for exporter in exporters:
             exporter.export(report, args.output)
         save_plot(report, args.output)
     except (OSError, ValueError) as error:
