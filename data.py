@@ -1,5 +1,4 @@
-from math import isfinite, sin
-from pathlib import Path
+import random
 
 
 class TelemetrySample:
@@ -15,7 +14,7 @@ class TelemetrySample:
 class NrfLogReader:
     """Načte notifikace ze souboru nRF Connect."""
     def __init__(self, path):
-        self.path = Path(path)
+        self.path = path
 
     def load(self):
         samples = []
@@ -56,8 +55,10 @@ class NrfLogReader:
                     v = float(v_text)
                     p = float(p_text[2:])
                     m = int(m_text[2:])
-                    if not isfinite(v) or not isfinite(p):
-                        raise ValueError("Hodnota musí být konečné číslo")
+                    # Float může přijmout také speciální hodnoty NaN a nekonečno.
+                    for value in (v, p):
+                        if str(value) in ("nan", "inf", "-inf"):
+                            raise ValueError("Hodnota musí být konečné číslo")
                 except ValueError as error:
                     raise ValueError(f"Neplatná telemetrie na řádku {line_number}") from error
 
@@ -82,8 +83,8 @@ class MockDataGenerator:
     def load(self):
         samples = []
         for index in range(120):
-            v = abs(sin(index / 5))
-            p = 10 * sin(index / 12)
-            m = 12 + index // 8 % 4
+            v = random.uniform(0, 5)
+            p = random.randint(-10, 30)
+            m = random.randint(1, 18)
             samples.append(TelemetrySample(index * 500, v, p, m))
         return samples

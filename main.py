@@ -1,52 +1,40 @@
-import argparse
-from pathlib import Path
-
-from analysis import SuspensionAnalyzer, save_csv, save_json
+from analysis import SuspensionAnalyzer, save_csv
 from data import MockDataGenerator, NrfLogReader
 from filters import DataFilter, MovingAverageFilter
 from visualization import save_plot
 
+# Nastavení měň přímo zde. None znamená simulovaná data.
+INPUT_FILE = None
+WINDOW_SIZE = 5
+USE_FILTER = True
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Analýza BLE telemetrie odpružení")
-    source_args = parser.add_mutually_exclusive_group()
-    source_args.add_argument("--input", type=Path, help="TXT export z nRF Connect")
-    source_args.add_argument("--demo", action="store_true", help="Simulovaná data (výchozí)")
-    parser.add_argument("--filter", choices=["moving-average", "none"], default="moving-average")
-    parser.add_argument("--window", type=int, default=5, help="Velikost okna ve vzorcích")
-    parser.add_argument("--export", choices=["json", "csv", "both"], default="both")
-    parser.add_argument("--output", type=Path, default=Path("output"))
-    args = parser.parse_args(argv)
 
-    try:
-        if args.input:
-            source = NrfLogReader(args.input)
-        else:
-            source = MockDataGenerator()
+def main():
+    if INPUT_FILE is None:
+        source = MockDataGenerator()
+    else:
+        source = NrfLogReader(INPUT_FILE)
 
-        if args.filter == "moving-average":
-            data_filter = MovingAverageFilter(args.window)
-        else:
-            data_filter = DataFilter()
+    if USE_FILTER:
+        data_filter = MovingAverageFilter(WINDOW_SIZE)
+    else:
+        data_filter = DataFilter()
 
-        report = SuspensionAnalyzer(data_filter).analyze(source.load())
-        args.output.mkdir(parents=True, exist_ok=True)
-        if args.export in ("json", "both"):
-            save_json(report, args.output)
-        if args.export in ("csv", "both"):
-            save_csv(report, args.output)
-        save_plot(report, args.output)
-    except (OSError, ValueError) as error:
-        parser.exit(2, f"Chyba: {error}\n")
+    samples = source.load()
+    analyzer = SuspensionAnalyzer(data_filter)
+    report = analyzer.analyze(samples)
 
     summary = report["summary"]
-    print(f"Vzorky: {summary['samples']} | Délka: {summary['duration_s']:.3f} s")
+    print(f"Počet vzorků: {summary['samples']}")
+    print(f"Délka záznamu: {summary['duration_s']:.3f} s")
     print(f"Změny povelu motoru: {summary['motor_change_count']}")
     for name, stats in summary["channels"].items():
         print(f"{name}: min {stats['min']:.3f}, max {stats['max']:.3f}, průměr {stats['mean']:.3f}")
-    print(f"Výstup: {args.output.resolve()}")
-    return 0
+
+    save_csv(report)
+    save_plot(report)
+    print("Výsledky jsou v samples.csv, summary.csv a telemetry.svg.")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

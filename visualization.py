@@ -3,7 +3,7 @@ matplotlib.use("Agg")  # Graf se ukládá do souboru i bez otevřeného okna.
 import matplotlib.pyplot as plt
 
 
-def save_plot(report, directory):
+def save_plot(report, filename="telemetry.svg"):
     """Vykreslení pomocí subplots, plot a savefig jako ve cvičení."""
     times = []
     for time in report["times_ms"]:
@@ -25,6 +25,6 @@ def save_plot(report, directory):
     axes[-1].set_xlabel("Čas od prvního vzorku [s]")
     figure.tight_layout()
     try:
-        figure.savefig(directory / "telemetry.svg")
+        figure.savefig(filename)
     finally:
         plt.close(figure)
