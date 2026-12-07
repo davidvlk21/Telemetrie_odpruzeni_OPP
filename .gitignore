@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 output/
 data/*.txt
+!data/ride.txt
 Na_GitHub/
 samples.csv
 summary.csv
