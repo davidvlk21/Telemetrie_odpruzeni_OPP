@@ -5,10 +5,6 @@ class DataFilter:
         return list(values)
 
 
-class PassThroughFilter(DataFilter):
-    pass
-
-
 class MovingAverageFilter(DataFilter):
     def __init__(self, window):
         if window < 1:

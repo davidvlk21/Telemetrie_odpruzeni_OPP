@@ -6,18 +6,18 @@ import matplotlib.pyplot as plt
 def save_plot(report, directory):
     """Vykreslení pomocí subplots, plot a savefig jako ve cvičení."""
     times = []
-    for time in report.times_ms:
-        times.append((time - report.times_ms[0]) / 1000)
+    for time in report["times_ms"]:
+        times.append((time - report["times_ms"][0]) / 1000)
 
     figure, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
-    for index, channel in enumerate(report.channels):
+    for index, (name, channel) in enumerate(report["channels"].items()):
         axis = axes[index]
-        if channel.name == "M":
-            axis.step(times, channel.raw, where="post", label="Povel motoru", marker=".")
+        if name == "M":
+            axis.step(times, channel["raw"], where="post", label="Povel motoru", marker=".")
         else:
-            axis.plot(times, channel.raw, color="gray", label="Původní")
-            axis.plot(times, channel.processed, label="Filtrované", marker=".")
-        axis.set_ylabel(channel.name)
+            axis.plot(times, channel["raw"], color="gray", label="Původní")
+            axis.plot(times, channel["processed"], label="Filtrované", marker=".")
+        axis.set_ylabel(name)
         axis.grid(True)
         axis.legend()
 

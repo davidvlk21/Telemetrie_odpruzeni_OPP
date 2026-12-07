@@ -5,9 +5,9 @@ from xml.etree import ElementTree
 import pytest
 
 from main import main
-from telemetry.analysis import SuspensionAnalyzer
-from telemetry.filters import MovingAverageFilter, PassThroughFilter
-from telemetry.sources import NrfLogReader, TelemetrySample
+from analysis import SuspensionAnalyzer
+from filters import DataFilter, MovingAverageFilter
+from data import NrfLogReader, TelemetrySample
 
 
 def notification(time, payload):
@@ -77,7 +77,7 @@ def test_invalid_window():
 
 def test_pass_through_copies_values():
     values = [1, 2]
-    result = PassThroughFilter().apply(values)
+    result = DataFilter().apply(values)
     assert result == values
     assert result is not values
 
@@ -89,23 +89,21 @@ def test_keeps_motor_discrete_and_counts_changes():
         TelemetrySample(1000, 8, 3, 2),
     ]
     report = SuspensionAnalyzer(MovingAverageFilter(2)).analyze(samples)
-    assert report.channels[0].processed == (2, 3, 6)
-    assert report.channels[2].processed == (5, 5, 2)
-    change = report.motor_changes[0]
-    assert len(report.motor_changes) == 1
-    assert (change.time_ms, change.previous, change.target) == (1000, 5, 2)
-    assert report.median_interval_ms == 500
+    assert report["channels"]["V"]["processed"] == [2, 3, 6]
+    assert report["channels"]["M"]["processed"] == [5, 5, 2]
+    assert report["motor_changes"] == [{"time_ms": 1000, "previous": 5, "target": 2}]
+    assert report["summary"]["median_interval_ms"] == 500
 
 
 def test_single_sample_has_no_interval():
     sample = TelemetrySample(0, 1, 2, 3)
-    report = SuspensionAnalyzer(PassThroughFilter()).analyze([sample])
-    assert report.median_interval_ms is None
+    report = SuspensionAnalyzer(DataFilter()).analyze([sample])
+    assert report["summary"]["median_interval_ms"] is None
 
 
 def test_empty_samples():
     with pytest.raises(ValueError):
-        SuspensionAnalyzer(PassThroughFilter()).analyze([])
+        SuspensionAnalyzer(DataFilter()).analyze([])
 
 
 def test_cli_creates_readable_outputs(tmp_path):
@@ -117,3 +115,29 @@ def test_cli_creates_readable_outputs(tmp_path):
     assert rows[0]["time_ms"] == "0"
     assert (tmp_path / "summary.csv").is_file()
     assert ElementTree.parse(tmp_path / "telemetry.svg").getroot().tag.endswith("svg")
+
+
+def test_cli_runs_without_arguments(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert main([]) == 0
+    report = json.loads((tmp_path / "output/report.json").read_text(encoding="utf-8"))
+    assert report["samples"] == 120
+    assert report["duration_s"] == 59.5
+
+
+@pytest.mark.parametrize("format", ["json", "csv"])
+def test_cli_export_selection(tmp_path, format):
+    assert main(["--demo", "--export", format, "--output", str(tmp_path)]) == 0
+    assert (tmp_path / "report.json").exists() == (format == "json")
+    assert (tmp_path / "samples.csv").exists() == (format == "csv")
+    assert (tmp_path / "summary.csv").exists() == (format == "csv")
+    assert (tmp_path / "telemetry.svg").is_file()
+
+
+def test_cli_keeps_raw_values_with_no_filter(tmp_path):
+    assert main(["--demo", "--filter", "none", "--output", str(tmp_path)]) == 0
+    with (tmp_path / "samples.csv").open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        assert row["V_raw"] == row["V_filtered"]
+        assert row["P_raw"] == row["P_filtered"]

@@ -12,12 +12,8 @@ class TelemetrySample:
         self.m = m
 
 
-class SensorDataSource:
-    def load(self):
-        raise NotImplementedError("Potomek musí implementovat načtení dat")
-
-
-class NrfLogReader(SensorDataSource):
+class NrfLogReader:
+    """Načte notifikace ze souboru nRF Connect."""
     def __init__(self, path):
         self.path = Path(path)
 
@@ -81,7 +77,8 @@ class NrfLogReader(SensorDataSource):
         return samples
 
 
-class MockDataGenerator(SensorDataSource):
+class MockDataGenerator:
+    """Poskytuje stejnou metodu load pro vyzkoušení bez logu."""
     def load(self):
         samples = []
         for index in range(120):

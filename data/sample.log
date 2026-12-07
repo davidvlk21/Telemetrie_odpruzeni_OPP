@@ -1,0 +1,7 @@
+I	14:00:00.000	Notification received from example, value: "V:0.1 P:7 M:18"
+A	14:00:00.000	"V:0.1 P:7 M:18" received
+I	14:00:00.500	Notification received from example, value: "V:0.2 P:6 M:17"
+I	14:00:01.000	Notification received from example, value: "V:0.8 P:9 M:17"
+I	14:00:01.500	Notification received from example, value: "V:1.3 P:12 M:15"
+I	14:00:02.000	Notification received from example, value: "V:0.5 P:10 M:15"
+I	14:00:02.500	Notification received from example, value: "V:0.1 P:8 M:16"

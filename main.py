@@ -1,18 +1,17 @@
 import argparse
 from pathlib import Path
 
-from telemetry.analysis import SuspensionAnalyzer
-from telemetry.exports import CsvExporter, JsonExporter
-from telemetry.filters import MovingAverageFilter, PassThroughFilter
-from telemetry.plots import save_plot
-from telemetry.sources import MockDataGenerator, NrfLogReader
+from analysis import SuspensionAnalyzer, save_csv, save_json
+from data import MockDataGenerator, NrfLogReader
+from filters import DataFilter, MovingAverageFilter
+from visualization import save_plot
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Analýza BLE telemetrie odpružení")
-    source_args = parser.add_mutually_exclusive_group(required=True)
+    source_args = parser.add_mutually_exclusive_group()
     source_args.add_argument("--input", type=Path, help="TXT export z nRF Connect")
-    source_args.add_argument("--demo", action="store_true", help="Simulovaná data")
+    source_args.add_argument("--demo", action="store_true", help="Simulovaná data (výchozí)")
     parser.add_argument("--filter", choices=["moving-average", "none"], default="moving-average")
     parser.add_argument("--window", type=int, default=5, help="Velikost okna ve vzorcích")
     parser.add_argument("--export", choices=["json", "csv", "both"], default="both")
@@ -20,30 +19,27 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        if args.demo:
-            source = MockDataGenerator()
-        else:
+        if args.input:
             source = NrfLogReader(args.input)
+        else:
+            source = MockDataGenerator()
 
         if args.filter == "moving-average":
             data_filter = MovingAverageFilter(args.window)
         else:
-            data_filter = PassThroughFilter()
+            data_filter = DataFilter()
 
         report = SuspensionAnalyzer(data_filter).analyze(source.load())
         args.output.mkdir(parents=True, exist_ok=True)
-        exporters = []
         if args.export in ("json", "both"):
-            exporters.append(JsonExporter())
+            save_json(report, args.output)
         if args.export in ("csv", "both"):
-            exporters.append(CsvExporter())
-        for exporter in exporters:
-            exporter.export(report, args.output)
+            save_csv(report, args.output)
         save_plot(report, args.output)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Chyba: {error}\n")
 
-    summary = report.summary()
+    summary = report["summary"]
     print(f"Vzorky: {summary['samples']} | Délka: {summary['duration_s']:.3f} s")
     print(f"Změny povelu motoru: {summary['motor_change_count']}")
     for name, stats in summary["channels"].items():

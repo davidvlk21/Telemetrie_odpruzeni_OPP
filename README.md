@@ -1,95 +1,84 @@
-# Analýza BLE telemetrie odpružení
+# Analýza telemetrie odpružení
 
-Aplikace načte textový export z nRF Connect, vyhladí signály V a P, zaznamená změny cílové polohy motoru M a uloží výsledky do tabulek, reportu a grafu.
+Jednoduchá aplikace v Pythonu pro zpracování BLE telemetrie kola. Načítá čas a signály V, P a M z exportu nRF Connect, vyhladí V a P, spočítá statistiky a změny povelu motoru a uloží graf i výsledky.
 
-## Požadavky a spuštění
+## Instalace
 
-Potřebuješ Python 3.11 nebo novější a knihovnu Matplotlib pro vykreslení grafů. Soubor požadavků obsahuje také pytest pro ověření aplikace. Příkazy zadávej v terminálu ve složce projektu.
+Potřebuješ Python 3.11 nebo novější. V terminálu otevři složku projektu a nainstaluj knihovny.
 
 ```powershell
-python --version
 python -m pip install -r requirements.txt
-python main.py --help
 ```
 
 Pokud používáš Windows Python Launcher, můžeš místo `python` zadat `py`.
 
-## Vyzkoušení na simulovaných datech
+## Spuštění
+
+Pro vyzkoušení stačí následující příkaz. Program vytvoří simulovaná data a výsledky uloží do složky `output`.
 
 ```powershell
-python main.py --demo --output output/demo
+python main.py
 ```
 
-Program vypíše počet vzorků, délku záznamu, počet změn povelu motoru a statistiky jednotlivých kanálů. Výsledné soubory najdeš ve složce `output/demo`. Graf otevři v prohlížeči ze souboru `telemetry.svg`.
-
-## Analýza vlastního záznamu
-
-Ulož textový export z nRF Connect do složky `data`, například jako `ride.txt`, a spusť následující příkaz.
+Připravený soubor `data/sample.log` obsahuje krátký umělý příklad notifikací. Vyzkoušíš ho následujícím příkazem.
 
 ```powershell
-python main.py --input data/ride.txt --filter moving-average --window 5 --output output/ride
+python main.py --input data/sample.log
 ```
 
-Cestu s mezerami uzavři do uvozovek.
+Vlastní TXT export z nRF Connect ulož například jako `data/ride.txt`. Cestu s mezerami uzavři do uvozovek.
 
 ```powershell
-python main.py --input "data/Log 2026-04-06 14_25_56.txt" --output output/ride
+python main.py --input data/ride.txt --window 5 --output output/ride
 ```
 
-Vstupní log musí obsahovat notifikace s payloadem ve tvaru `"V:0.1 P:7 M:18"`. Aplikace čte řádky typu `I` se zprávou `Notification received from …`. Opakované zobrazení téže notifikace v pomocných řádcích typu `A` při načítání vynechává. Čas ve výsledcích začíná prvním vzorkem a vychází z času přijetí notifikace v telefonu.
+Další volby zobrazíš pomocí `python main.py --help`.
 
-## Parametry
+| Volba | Význam |
+|---|---|
+| `--demo` | Simulovaná data, která se používají také při spuštění bez vstupu |
+| `--input CESTA` | Cesta k textovému logu, společně s `--demo` se nezadává |
+| `--window N` | Velikost okna klouzavého průměru ve vzorcích, výchozí hodnota 5 |
+| `--filter none` | Zpracování s původními hodnotami |
+| `--filter moving-average` | Klouzavý průměr, výchozí filtr |
+| `--export json`, `--export csv`, `--export both` | Volba exportu, výchozí hodnota `both` |
+| `--output SLOŽKA` | Umístění výsledků, výchozí složka `output` |
 
-| Parametr | Použití | Výchozí hodnota |
-|---|---|---|
-| `--input CESTA` | Načte TXT export z nRF Connect | Zadej buď `--input`, nebo `--demo` |
-| `--demo` | Použije simulovaná data | Vypnuto |
-| `--filter moving-average` | Vyhladí V a P klouzavým průměrem | `moving-average` |
-| `--filter none` | Použije původní hodnoty | — |
-| `--window N` | Počet vzorků v okně klouzavého průměru, alespoň 1 | `5` |
-| `--export json` | Uloží JSON report | — |
-| `--export csv` | Uloží CSV se vzorky a souhrnem | — |
-| `--export both` | Uloží JSON i CSV | `both` |
-| `--output SLOŽKA` | Určí cílovou složku výsledků | `output` |
-| `--help` | Zobrazí nápovědu | — |
-
-SVG graf se vytváří při každé analýze. Cílovou složku program vytvoří automaticky. Při dalším spuštění do stejné složky přepíše vytvářené soubory. Pro různé jízdy nebo nastavení filtru používej samostatné výstupní složky.
-
-Příklad exportu původních hodnot do CSV.
-
-```powershell
-python main.py --input data/ride.txt --filter none --export csv --output output/raw
-```
-
-## Výstupní soubory
+## Výsledky
 
 | Soubor | Obsah |
 |---|---|
-| `report.json` | Počet vzorků, délka záznamu, medián časových rozestupů, statistiky kanálů a seznam změn M |
-| `summary.csv` | Minimum, maximum a aritmetický průměr pro každý kanál |
-| `samples.csv` | Relativní čas v milisekundách, původní a filtrované V/P a povel M |
-| `telemetry.svg` | Tři časové průběhy, které lze otevřít v prohlížeči |
+| `report.json` | Počet vzorků, délka záznamu, medián intervalu, statistiky a změny M |
+| `samples.csv` | Čas v ms, původní a filtrované V/P a povel M |
+| `summary.csv` | Minimum, maximum a průměr každého kanálu |
+| `telemetry.svg` | Graf tří signálů, který otevřeš v prohlížeči |
 
-Statistiky V a P vycházejí z hodnot po zvoleném filtrování. Klouzavý průměr používá posledních N vzorků včetně aktuálního. Na začátku řady pracuje s dostupnými vzorky. Velikost okna je zadána počtem vzorků a při nepravidelném vzorkování odpovídá různě dlouhým časovým úsekům.
+Graf vznikne při každé analýze. Při dalším spuštění do stejné složky se vytvářené soubory přepíšou. Pro různé jízdy používej různé výstupní složky.
 
-M označuje cílovou polohu motoru. Každá změna oproti předchozímu vzorku se zaznamená jako změna povelu. Jednotky V a P ověř podle dokumentace firmwaru svého zařízení. Záznam umožňuje sledovat povely motoru. K vyhodnocení fyzického pohybu odpružení je potřeba samostatně měřený zdvih.
+## Zpracování dat
 
-## Orientace ve složkách
+Čtečka vybere řádky typu `I` se zprávou `Notification received from …` a payloadem ve tvaru `"V:0.1 P:7 M:18"`. Pomocné řádky typu `A` se stejnou zprávou přeskočí. Čas se počítá od prvního vzorku podle přijetí zprávy v telefonu. Velký pokles hodin slouží jako jednoduché rozpoznání půlnoci.
 
-- `main.py` slouží ke spuštění aplikace.
-- `data/` obsahuje vstupní záznamy.
-- `output/` je výchozí umístění výsledků.
-- `telemetry/` obsahuje zdrojové moduly aplikace.
-- `tests/` obsahuje automatické testy.
+Klouzavý průměr používá posledních N vzorků včetně aktuálního. Na začátku řady pracuje s kratším oknem. Statistiky V a P se počítají z filtrovaných hodnot a každý vzorek má stejnou váhu. Povel M zůstává původní a každá změna oproti předchozímu vzorku tvoří jednu událost.
 
-## Řešení potíží
+Jednotky V a P ověř podle dokumentace firmwaru. M v aplikaci označuje cílovou polohu motoru. Pro vyhodnocení skutečného pohybu odpružení je potřeba samostatné měření zdvihu.
 
-Pokud terminál nerozpozná příkaz `python`, vyzkoušej `py` nebo ověř instalaci Pythonu. Při chybě `No module named matplotlib` spusť instalační příkaz uvedený výše. Při chybě chybějícího vstupního souboru zkontroluj cestu a aktuální složku terminálu. Pokud program nenajde telemetrii V/P/M, zkontroluj formát exportu podle části o vlastním záznamu.
+## Soubory projektu
 
-## Ověření instalace
+| Soubor | Úloha |
+|---|---|
+| `main.py` | Spuštění programu a nastavení analýzy |
+| `data.py` | Vzorek telemetrie, čtení logu a generování ukázky |
+| `filters.py` | Základní filtr a jeho potomek s klouzavým průměrem |
+| `analysis.py` | Výpočet statistik, změn M a zápis JSON/CSV |
+| `visualization.py` | Vykreslení grafu pomocí Matplotlib |
+| `tests/test_telemetry.py` | Automatické testy |
+| `data/sample.log` | Umělé vstupní notifikace pro vyzkoušení |
 
-Automatické testy spustíš ve složce projektu.
+## Ověření aplikace
 
 ```powershell
 python -m pytest tests -v
 ```
+
+Při chybě chybějící knihovny znovu spusť instalační příkaz. Pokud program nenajde vstupní soubor, zkontroluj cestu a aktuální složku terminálu.
