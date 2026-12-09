@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 
 def save_plot(report, filename="telemetry.svg"):
-    """Vykreslení pomocí subplots, plot a savefig jako ve cvičení."""
+    """Vykreslení pomocí subplots, plot a savefig."""
     times = []
     for time in report["times_ms"]:
         times.append((time - report["times_ms"][0]) / 1000)
